@@ -1,0 +1,587 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'aibiz.creative@gmail.com' && request.auth.token.email_verified == true) ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'super_admin')
+      );
+    }
+
+    function isAgentOrDev() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role in ['agent', 'developer', 'super_admin'] &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isSuspended == false;
+    }
+
+    function isNotSuspended() {
+      return isSignedIn() && (
+        !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isSuspended == false
+      );
+    }
+
+    // Validation Helpers
+    function isValidUserAccount(data) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'role', 'isSuspended', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'fullName', 'email', 'mobile', 'role', 'isSuspended', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        (!('mobile' in data) || (data.mobile is string && data.mobile.size() <= 32)) &&
+        data.role in ['buyer', 'agent', 'developer', 'super_admin'] &&
+        data.isSuspended is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAgentProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'roleType', 'isVerified', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'brokerageName', 'licenseNumber', 'bio', 'roleType', 'isVerified', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120 &&
+        (!('brokerageName' in data) || (data.brokerageName is string && data.brokerageName.size() <= 140)) &&
+        (!('licenseNumber' in data) || (data.licenseNumber is string && data.licenseNumber.size() <= 80)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 1000)) &&
+        data.roleType in ['agent', 'developer'] &&
+        data.isVerified is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProperty(data) {
+      return data.keys().hasAll(['ownerId', 'ownerName', 'slug', 'title', 'description', 'category', 'listingType', 'price', 'address', 'city', 'province', 'status', 'isFeatured', 'isSampleData', 'viewsCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'ownerName', 'slug', 'title', 'description', 'category', 'listingType', 'price', 'address', 'city', 'province', 'lat', 'lng', 'bedrooms', 'bathrooms', 'parkingSpaces', 'floorAreaSqm', 'lotAreaSqm', 'amenities', 'coverImageUrl', 'videoUrl', 'tour3dUrl', 'status', 'isFeatured', 'isSampleData', 'viewsCount', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerName is string && data.ownerName.size() >= 2 && data.ownerName.size() <= 120 &&
+        data.slug is string && data.slug.size() >= 3 && data.slug.size() <= 180 &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 4000 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+        data.listingType in ['for_sale', 'for_rent'] &&
+        data.price is number && data.price >= 0 &&
+        data.address is string && data.address.size() >= 4 && data.address.size() <= 240 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+        data.province is string && data.province.size() >= 2 && data.province.size() <= 80 &&
+        (!('lat' in data) || data.lat is number) &&
+        (!('lng' in data) || data.lng is number) &&
+        (!('bedrooms' in data) || (data.bedrooms is int && data.bedrooms >= 0 && data.bedrooms <= 50)) &&
+        (!('bathrooms' in data) || (data.bathrooms is int && data.bathrooms >= 0 && data.bathrooms <= 50)) &&
+        (!('parkingSpaces' in data) || (data.parkingSpaces is int && data.parkingSpaces >= 0 && data.parkingSpaces <= 50)) &&
+        (!('floorAreaSqm' in data) || (data.floorAreaSqm is number && data.floorAreaSqm >= 0)) &&
+        (!('lotAreaSqm' in data) || (data.lotAreaSqm is number && data.lotAreaSqm >= 0)) &&
+        (!('amenities' in data) || (data.amenities is list && data.amenities.size() <= 20 && (data.amenities.size() == 0 || data.amenities[0] is string))) &&
+        (!('coverImageUrl' in data) || (data.coverImageUrl is string && data.coverImageUrl.size() <= 600)) &&
+        (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 600)) &&
+        (!('tour3dUrl' in data) || (data.tour3dUrl is string && data.tour3dUrl.size() <= 600)) &&
+        data.status in ['draft', 'pending_approval', 'published', 'rejected', 'sold'] &&
+        data.isFeatured is bool &&
+        data.isSampleData is bool &&
+        data.viewsCount is int && data.viewsCount >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidFavorite(data) {
+      return data.keys().hasAll(['userId', 'propertyId', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'propertyId', 'createdAt']) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.propertyId is string && data.propertyId.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVideo(data) {
+      return data.keys().hasAll(['uploaderId', 'uploaderName', 'title', 'category', 'videoUrl', 'viewsCount', 'likesCount', 'isFeatured', 'isSampleData', 'createdAt']) &&
+        data.keys().hasOnly(['uploaderId', 'uploaderName', 'propertyId', 'title', 'category', 'description', 'videoUrl', 'thumbnailUrl', 'viewsCount', 'likesCount', 'isFeatured', 'isSampleData', 'createdAt']) &&
+        data.uploaderId is string && data.uploaderId.size() <= 128 &&
+        data.uploaderName is string && data.uploaderName.size() >= 2 && data.uploaderName.size() <= 120 &&
+        (!('propertyId' in data) || (data.propertyId is string && data.propertyId.size() <= 128)) &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 160 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 2000)) &&
+        data.videoUrl is string && data.videoUrl.size() >= 5 && data.videoUrl.size() <= 600 &&
+        (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 600)) &&
+        data.viewsCount is int && data.viewsCount >= 0 &&
+        data.likesCount is int && data.likesCount >= 0 &&
+        data.isFeatured is bool &&
+        data.isSampleData is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVideoComment(data) {
+      return data.keys().hasAll(['videoId', 'userId', 'authorName', 'body', 'createdAt']) &&
+        data.keys().hasOnly(['videoId', 'userId', 'authorName', 'body', 'createdAt']) &&
+        data.videoId is string && data.videoId.size() <= 128 &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVirtualTour(data) {
+      return data.keys().hasAll(['propertyId', 'createdBy', 'title', 'tourType', 'isSampleData', 'createdAt']) &&
+        data.keys().hasOnly(['propertyId', 'createdBy', 'title', 'tourType', 'embedUrl', 'rooms', 'isSampleData', 'createdAt']) &&
+        data.propertyId is string && data.propertyId.size() <= 128 &&
+        data.createdBy is string && data.createdBy.size() <= 128 &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 160 &&
+        data.tourType in ['embed_3d', 'panorama_360'] &&
+        (!('embedUrl' in data) || (data.embedUrl is string && data.embedUrl.size() <= 600)) &&
+        (!('rooms' in data) || (data.rooms is list && data.rooms.size() <= 10)) &&
+        data.isSampleData is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLiveSession(data) {
+      return data.keys().hasAll(['hostId', 'hostName', 'title', 'sessionMode', 'streamProvider', 'streamUrlOrRoom', 'scheduledAt', 'status', 'viewerCount', 'isSampleData', 'createdAt']) &&
+        data.keys().hasOnly(['hostId', 'hostName', 'propertyId', 'pinnedPropertyId', 'title', 'description', 'sessionMode', 'streamProvider', 'streamUrlOrRoom', 'recordingUrl', 'scheduledAt', 'status', 'viewerCount', 'isSampleData', 'createdAt']) &&
+        data.hostId is string && data.hostId.size() <= 128 &&
+        data.hostName is string && data.hostName.size() >= 2 && data.hostName.size() <= 120 &&
+        (!('propertyId' in data) || (data.propertyId is string && data.propertyId.size() <= 128)) &&
+        (!('pinnedPropertyId' in data) || (data.pinnedPropertyId is string && data.pinnedPropertyId.size() <= 128)) &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 160 &&
+        (!('description' in data) || (data.description is string && data.description.size() <= 1500)) &&
+        data.sessionMode in ['live_tripping', 'live_selling'] &&
+        data.streamProvider in ['youtube_live', 'zoom', 'webrtc'] &&
+        data.streamUrlOrRoom is string && data.streamUrlOrRoom.size() >= 2 && data.streamUrlOrRoom.size() <= 600 &&
+        (!('recordingUrl' in data) || (data.recordingUrl is string && data.recordingUrl.size() <= 600)) &&
+        data.scheduledAt is string && data.scheduledAt.size() <= 64 &&
+        data.status in ['upcoming', 'live', 'completed', 'cancelled'] &&
+        data.viewerCount is int && data.viewerCount >= 0 &&
+        data.isSampleData is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['fullName', 'email', 'mobile', 'preferredContactMethod', 'consentGiven', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['propertyId', 'propertyTitle', 'assignedAgentId', 'buyerUserId', 'fullName', 'email', 'mobile', 'preferredLocation', 'budgetRange', 'preferredContactMethod', 'message', 'consentGiven', 'status', 'internalNotes', 'followUpAt', 'createdAt', 'updatedAt']) &&
+        (!('propertyId' in data) || (data.propertyId is string && data.propertyId.size() <= 128)) &&
+        (!('propertyTitle' in data) || (data.propertyTitle is string && data.propertyTitle.size() <= 180)) &&
+        (!('assignedAgentId' in data) || (data.assignedAgentId is string && data.assignedAgentId.size() <= 128)) &&
+        (!('buyerUserId' in data) || (data.buyerUserId is string && data.buyerUserId.size() <= 128)) &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.mobile is string && data.mobile.size() >= 7 && data.mobile.size() <= 32 &&
+        (!('preferredLocation' in data) || (data.preferredLocation is string && data.preferredLocation.size() <= 160)) &&
+        (!('budgetRange' in data) || (data.budgetRange is string && data.budgetRange.size() <= 80)) &&
+        data.preferredContactMethod in ['mobile', 'email', 'viber', 'whatsapp'] &&
+        (!('message' in data) || (data.message is string && data.message.size() <= 2000)) &&
+        data.consentGiven == true &&
+        data.status in ['new', 'contacted', 'interested', 'viewing_scheduled', 'negotiation', 'closed_won', 'closed_lost'] &&
+        (!('internalNotes' in data) || (data.internalNotes is string && data.internalNotes.size() <= 2000)) &&
+        (!('followUpAt' in data) || (data.followUpAt is string && data.followUpAt.size() <= 64)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'content', 'likesCount', 'isRemoved', 'isSampleData', 'createdAt']) &&
+        data.keys().hasOnly(['authorId', 'authorName', 'title', 'content', 'imageUrl', 'likesCount', 'isRemoved', 'isSampleData', 'createdAt']) &&
+        data.authorId is string && data.authorId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120 &&
+        (!('title' in data) || (data.title is string && data.title.size() <= 160)) &&
+        data.content is string && data.content.size() >= 5 && data.content.size() <= 3000 &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 600)) &&
+        data.likesCount is int && data.likesCount >= 0 &&
+        data.isRemoved is bool &&
+        data.isSampleData is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCommunityComment(data) {
+      return data.keys().hasAll(['postId', 'userId', 'authorName', 'body', 'isRemoved', 'createdAt']) &&
+        data.keys().hasOnly(['postId', 'userId', 'authorName', 'body', 'isRemoved', 'createdAt']) &&
+        data.postId is string && data.postId.size() <= 128 &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.isRemoved is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidCommunityReport(data) {
+      return data.keys().hasAll(['postId', 'reporterId', 'reason', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['postId', 'reporterId', 'reason', 'status', 'createdAt']) &&
+        data.postId is string && data.postId.size() <= 128 &&
+        data.reporterId is string && data.reporterId.size() <= 128 &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 500 &&
+        data.status in ['open', 'resolved', 'dismissed'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDirectMessage(data) {
+      return data.keys().hasAll(['senderId', 'recipientId', 'senderName', 'body', 'isRead', 'createdAt']) &&
+        data.keys().hasOnly(['senderId', 'recipientId', 'senderName', 'propertyId', 'body', 'isRead', 'createdAt']) &&
+        data.senderId is string && data.senderId.size() <= 128 &&
+        data.recipientId is string && data.recipientId.size() <= 128 &&
+        data.senderId != data.recipientId &&
+        data.senderName is string && data.senderName.size() >= 2 && data.senderName.size() <= 120 &&
+        (!('propertyId' in data) || (data.propertyId is string && data.propertyId.size() <= 128)) &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'message', 'isRead', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'title', 'message', 'linkUrl', 'isRead', 'createdAt']) &&
+        data.userId is string && data.userId.size() <= 128 &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+        data.message is string && data.message.size() >= 2 && data.message.size() <= 400 &&
+        (!('linkUrl' in data) || (data.linkUrl is string && data.linkUrl.size() <= 200)) &&
+        data.isRead is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPlatformSetting(data) {
+      return data.keys().hasAll(['contactEmail', 'contactPhone', 'officeAddress', 'monetizationEnabled', 'updatedAt']) &&
+        data.keys().hasOnly(['contactEmail', 'contactPhone', 'officeAddress', 'facebookUrl', 'youtubeUrl', 'aiPersonaNote', 'monetizationEnabled', 'updatedAt']) &&
+        data.contactEmail is string && data.contactEmail.size() <= 160 &&
+        data.contactPhone is string && data.contactPhone.size() <= 40 &&
+        data.officeAddress is string && data.officeAddress.size() <= 240 &&
+        (!('facebookUrl' in data) || (data.facebookUrl is string && data.facebookUrl.size() <= 240)) &&
+        (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 240)) &&
+        (!('aiPersonaNote' in data) || (data.aiPersonaNote is string && data.aiPersonaNote.size() <= 500)) &&
+        data.monetizationEnabled is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['actorId', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['actorId', 'action', 'targetCollection', 'targetId', 'summary', 'createdAt']) &&
+        data.actorId is string && data.actorId.size() <= 128 &&
+        data.action is string && data.action.size() >= 2 && data.action.size() <= 100 &&
+        data.targetCollection is string && data.targetCollection.size() >= 2 && data.targetCollection.size() <= 80 &&
+        data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+        data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    // 3. Health Check Collection
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // 4. Users (PII Isolated: Owner or Admin only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isOwner(userId) && isValidUserAccount(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().isSuspended == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          incoming().role in ['buyer', 'agent', 'developer'] ||
+          (incoming().role == 'super_admin' && isVerifiedUser() && request.auth.token.email == 'aibiz.creative@gmail.com')
+        );
+      allow update: if isValidId(userId) && isValidUserAccount(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().role == existing().role &&
+            incoming().isSuspended == existing().isSuspended &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'mobile', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && (isOwner(userId) || isAdmin());
+    }
+
+    // 5. Public Agent Profiles (No private PII)
+    match /agentProfiles/{agentId} {
+      allow get: if isValidId(agentId);
+      allow list: if true;
+      allow create: if isValidId(agentId) && isOwner(agentId) && isValidAgentProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().isVerified == false &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(agentId) && isValidAgentProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (isOwner(agentId) && incoming().isVerified == existing().isVerified &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'brokerageName', 'licenseNumber', 'bio', 'roleType', 'updatedAt']))
+        );
+      allow delete: if isValidId(agentId) && (isOwner(agentId) || isAdmin());
+    }
+
+    // 6. Properties
+    match /properties/{propertyId} {
+      allow get: if isValidId(propertyId) && (
+        existing().status == 'published' ||
+        isOwner(existing().ownerId) ||
+        isAdmin()
+      );
+      allow list: if resource.data.status == 'published' ||
+        (isSignedIn() && resource.data.ownerId == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(propertyId) && isAgentOrDev() && isValidProperty(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().viewsCount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (incoming().status in ['draft', 'pending_approval'] && incoming().isFeatured == false && incoming().isSampleData == false)
+        );
+      allow update: if isValidId(propertyId) && isValidProperty(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(existing().ownerId) && isAgentOrDev() &&
+            incoming().isFeatured == existing().isFeatured &&
+            incoming().isSampleData == existing().isSampleData &&
+            incoming().viewsCount == existing().viewsCount &&
+            (incoming().status in ['draft', 'pending_approval'] || incoming().status == existing().status) &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'category', 'listingType', 'price', 'address', 'city', 'province', 'lat', 'lng', 'bedrooms', 'bathrooms', 'parkingSpaces', 'floorAreaSqm', 'lotAreaSqm', 'amenities', 'coverImageUrl', 'videoUrl', 'tour3dUrl', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(propertyId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // 7. Favorites (User-Scoped)
+    match /favorites/{favoriteId} {
+      allow get: if isValidId(favoriteId) && isSignedIn() && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(favoriteId) && isSignedIn() && isValidFavorite(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow delete: if isValidId(favoriteId) && isSignedIn() && existing().userId == request.auth.uid;
+    }
+
+    // 8. Property Videos & Comments
+    match /propertyVideos/{videoId} {
+      allow get: if isValidId(videoId);
+      allow list: if true;
+      allow create: if isValidId(videoId) && isAgentOrDev() && isValidVideo(incoming()) &&
+        incoming().uploaderId == request.auth.uid &&
+        incoming().viewsCount == 0 &&
+        incoming().likesCount == 0 &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || (incoming().isFeatured == false && incoming().isSampleData == false));
+      allow update: if isValidId(videoId) && isValidVideo(incoming()) &&
+        incoming().uploaderId == existing().uploaderId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (isOwner(existing().uploaderId) &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'propertyId', 'videoUrl', 'thumbnailUrl'])) ||
+          (isSignedIn() &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) &&
+           (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1))
+        );
+      allow delete: if isValidId(videoId) && (isOwner(existing().uploaderId) || isAdmin());
+    }
+
+    match /videoComments/{commentId} {
+      allow get: if isValidId(commentId);
+      allow list: if true;
+      allow create: if isValidId(commentId) && isNotSuspended() && isValidVideoComment(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow delete: if isValidId(commentId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    // 9. Virtual 3D / 360 Tours
+    match /virtualTours/{tourId} {
+      allow get: if isValidId(tourId);
+      allow list: if true;
+      allow create: if isValidId(tourId) && isAgentOrDev() && isValidVirtualTour(incoming()) &&
+        incoming().createdBy == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || incoming().isSampleData == false);
+      allow update: if isValidId(tourId) && isValidVirtualTour(incoming()) &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().createdAt == existing().createdAt &&
+        (isAdmin() || isOwner(existing().createdBy));
+      allow delete: if isValidId(tourId) && (isOwner(existing().createdBy) || isAdmin());
+    }
+
+    // 10. Live Virtual Tripping & Live Selling Sessions
+    match /liveSessions/{sessionId} {
+      allow get: if isValidId(sessionId);
+      allow list: if true;
+      allow create: if isValidId(sessionId) && isAgentOrDev() && isValidLiveSession(incoming()) &&
+        incoming().hostId == request.auth.uid &&
+        incoming().viewerCount == 0 &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || incoming().isSampleData == false);
+      allow update: if isValidId(sessionId) && isValidLiveSession(incoming()) &&
+        incoming().hostId == existing().hostId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (isOwner(existing().hostId) &&
+           existing().status != 'completed' &&
+           existing().status != 'cancelled' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'pinnedPropertyId', 'recordingUrl', 'title', 'description']))
+        );
+      allow delete: if isValidId(sessionId) && (isOwner(existing().hostId) || isAdmin());
+    }
+
+    // 11. Leads & Inquiries (PII Protected + Consent Required)
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isSignedIn() && (
+        existing().assignedAgentId == request.auth.uid ||
+        existing().buyerUserId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.assignedAgentId == request.auth.uid ||
+        resource.data.buyerUserId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isValidId(leadId) && isValidLead(incoming()) &&
+        incoming().status == 'new' &&
+        incoming().consentGiven == true &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (!('buyerUserId' in incoming()) || (isSignedIn() && incoming().buyerUserId == request.auth.uid));
+      allow update: if isValidId(leadId) && isSignedIn() && isValidLead(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (existing().assignedAgentId == request.auth.uid &&
+           existing().status != 'closed_won' &&
+           existing().status != 'closed_lost' &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'internalNotes', 'followUpAt', 'updatedAt']))
+        );
+      allow delete: if isValidId(leadId) && isAdmin();
+    }
+
+    // 12. Community Posts, Comments, and Reports
+    match /communityPosts/{postId} {
+      allow get: if isValidId(postId) && (existing().isRemoved == false || isAdmin());
+      allow list: if resource.data.isRemoved == false || isAdmin();
+      allow create: if isValidId(postId) && isNotSuspended() && isValidCommunityPost(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().isRemoved == false &&
+        incoming().createdAt == request.time &&
+        (isAdmin() || incoming().isSampleData == false);
+      allow update: if isValidId(postId) && isValidCommunityPost(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isAdmin() ||
+          (isOwner(existing().authorId) &&
+           incoming().isRemoved == existing().isRemoved &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['title', 'content', 'imageUrl'])) ||
+          (isSignedIn() &&
+           incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) &&
+           (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1))
+        );
+      allow delete: if isValidId(postId) && (isOwner(existing().authorId) || isAdmin());
+    }
+
+    match /communityComments/{commentId} {
+      allow get: if isValidId(commentId) && (existing().isRemoved == false || isAdmin());
+      allow list: if resource.data.isRemoved == false || isAdmin();
+      allow create: if isValidId(commentId) && isNotSuspended() && isValidCommunityComment(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().isRemoved == false &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(commentId) && isAdmin() && isValidCommunityComment(incoming());
+      allow delete: if isValidId(commentId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    match /communityReports/{reportId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(reportId) && isSignedIn() && isValidCommunityReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(reportId) && isAdmin() && isValidCommunityReport(incoming());
+      allow delete: if isValidId(reportId) && isAdmin();
+    }
+
+    // 13. Direct Messages (Sender or Recipient Only)
+    match /messages/{messageId} {
+      allow get: if isValidId(messageId) && isSignedIn() && (
+        existing().senderId == request.auth.uid ||
+        existing().recipientId == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        resource.data.senderId == request.auth.uid ||
+        resource.data.recipientId == request.auth.uid
+      );
+      allow create: if isValidId(messageId) && isNotSuspended() && isValidDirectMessage(incoming()) &&
+        incoming().senderId == request.auth.uid &&
+        incoming().isRead == false &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(messageId) && isSignedIn() && isValidDirectMessage(incoming()) &&
+        existing().recipientId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isValidId(messageId) && isAdmin();
+    }
+
+    // 14. Notifications
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) &&
+        incoming().isRead == false &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(notificationId) && isSignedIn() && isValidNotification(incoming()) &&
+        existing().userId == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isValidId(notificationId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    // 15. Platform Settings (Public Read, Admin Write)
+    match /platformSettings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidPlatformSetting(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    // 16. Audit Logs (Admin Only)
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() && isValidAuditLog(incoming()) &&
+        incoming().actorId == request.auth.uid &&
+        incoming().createdAt == request.time;
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "REAL ESTATE PROPERTY CHANNEL",
+  "description": "Your Dream Home is Just a Click Away! Video-first, AI-powered real estate platform featuring property listings, 3D house tours, live virtual tripping, live selling, and community.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

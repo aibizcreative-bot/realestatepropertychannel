@@ -1,0 +1,302 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private user account and role record isolated from public reads.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "mobile": { "type": "string", "maxLength": 32 },
+        "role": { "type": "string", "enum": ["buyer", "agent", "developer", "super_admin"] },
+        "isSuspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "fullName", "email", "role", "isSuspended", "createdAt", "updatedAt"]
+    },
+    "AgentProfile": {
+      "title": "AgentProfile",
+      "description": "Publicly visible accredited real estate agent or developer profile without private PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "brokerageName": { "type": "string", "maxLength": 140 },
+        "licenseNumber": { "type": "string", "maxLength": 80 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "roleType": { "type": "string", "enum": ["agent", "developer"] },
+        "isVerified": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "roleType", "isVerified", "updatedAt"]
+    },
+    "Property": {
+      "title": "Property",
+      "description": "Real estate listing with specs, pricing, media URLs, and approval workflow status.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "slug": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "description": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "listingType": { "type": "string", "enum": ["for_sale", "for_rent"] },
+        "price": { "type": "number" },
+        "address": { "type": "string", "minLength": 4, "maxLength": 240 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "province": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "bedrooms": { "type": "integer" },
+        "bathrooms": { "type": "integer" },
+        "parkingSpaces": { "type": "integer" },
+        "floorAreaSqm": { "type": "number" },
+        "lotAreaSqm": { "type": "number" },
+        "amenities": { "type": "array" },
+        "coverImageUrl": { "type": "string", "maxLength": 600 },
+        "videoUrl": { "type": "string", "maxLength": 600 },
+        "tour3dUrl": { "type": "string", "maxLength": 600 },
+        "status": { "type": "string", "enum": ["draft", "pending_approval", "published", "rejected", "sold"] },
+        "isFeatured": { "type": "boolean" },
+        "isSampleData": { "type": "boolean" },
+        "viewsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "slug", "title", "description", "category", "listingType", "price", "address", "city", "province", "status", "isFeatured", "isSampleData", "viewsCount", "createdAt", "updatedAt"]
+    },
+    "PropertyFavorite": {
+      "title": "PropertyFavorite",
+      "description": "User-saved favorite property link.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "propertyId", "createdAt"]
+    },
+    "PropertyVideo": {
+      "title": "PropertyVideo",
+      "description": "House viewing video channel item.",
+      "type": "object",
+      "properties": {
+        "uploaderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uploaderName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "videoUrl": { "type": "string", "minLength": 5, "maxLength": 600 },
+        "thumbnailUrl": { "type": "string", "maxLength": 600 },
+        "viewsCount": { "type": "integer" },
+        "likesCount": { "type": "integer" },
+        "isFeatured": { "type": "boolean" },
+        "isSampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uploaderId", "uploaderName", "title", "category", "videoUrl", "viewsCount", "likesCount", "isFeatured", "isSampleData", "createdAt"]
+    },
+    "VideoComment": {
+      "title": "VideoComment",
+      "description": "Comment on a property video.",
+      "type": "object",
+      "properties": {
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["videoId", "userId", "authorName", "body", "createdAt"]
+    },
+    "VirtualTour": {
+      "title": "VirtualTour",
+      "description": "Interactive 3D or 360 panoramic virtual property tour.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "tourType": { "type": "string", "enum": ["embed_3d", "panorama_360"] },
+        "embedUrl": { "type": "string", "maxLength": 600 },
+        "rooms": { "type": "array" },
+        "isSampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["propertyId", "createdBy", "title", "tourType", "isSampleData", "createdAt"]
+    },
+    "LiveSession": {
+      "title": "LiveSession",
+      "description": "Scheduled or active live virtual tripping or live selling broadcast.",
+      "type": "object",
+      "properties": {
+        "hostId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "pinnedPropertyId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "sessionMode": { "type": "string", "enum": ["live_tripping", "live_selling"] },
+        "streamProvider": { "type": "string", "enum": ["youtube_live", "zoom", "webrtc"] },
+        "streamUrlOrRoom": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "recordingUrl": { "type": "string", "maxLength": 600 },
+        "scheduledAt": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["upcoming", "live", "completed", "cancelled"] },
+        "viewerCount": { "type": "integer" },
+        "isSampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostId", "hostName", "title", "sessionMode", "streamProvider", "streamUrlOrRoom", "scheduledAt", "status", "viewerCount", "isSampleData", "createdAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Buyer inquiry and CRM lead record protected for assigned agent, buyer, and admin.",
+      "type": "object",
+      "properties": {
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "propertyTitle": { "type": "string", "maxLength": 180 },
+        "assignedAgentId": { "type": "string", "maxLength": 128 },
+        "buyerUserId": { "type": "string", "maxLength": 128 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "mobile": { "type": "string", "minLength": 7, "maxLength": 32 },
+        "preferredLocation": { "type": "string", "maxLength": 160 },
+        "budgetRange": { "type": "string", "maxLength": 80 },
+        "preferredContactMethod": { "type": "string", "enum": ["mobile", "email", "viber", "whatsapp"] },
+        "message": { "type": "string", "maxLength": 2000 },
+        "consentGiven": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["new", "contacted", "interested", "viewing_scheduled", "negotiation", "closed_won", "closed_lost"] },
+        "internalNotes": { "type": "string", "maxLength": 2000 },
+        "followUpAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fullName", "email", "mobile", "preferredContactMethod", "consentGiven", "status", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "Real estate community discussion post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "title": { "type": "string", "maxLength": 160 },
+        "content": { "type": "string", "minLength": 5, "maxLength": 3000 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "likesCount": { "type": "integer" },
+        "isRemoved": { "type": "boolean" },
+        "isSampleData": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "content", "likesCount", "isRemoved", "isSampleData", "createdAt"]
+    },
+    "CommunityComment": {
+      "title": "CommunityComment",
+      "description": "Comment on a community post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "isRemoved": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "userId", "authorName", "body", "isRemoved", "createdAt"]
+    },
+    "CommunityReport": {
+      "title": "CommunityReport",
+      "description": "User report flagging inappropriate community content.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "reporterId", "reason", "status", "createdAt"]
+    },
+    "DirectMessage": {
+      "title": "DirectMessage",
+      "description": "Private buyer-agent direct message.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "senderName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "propertyId": { "type": "string", "maxLength": 128 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "recipientId", "senderName", "body", "isRead", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "linkUrl": { "type": "string", "maxLength": 200 },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "message", "isRead", "createdAt"]
+    },
+    "PlatformSetting": {
+      "title": "PlatformSetting",
+      "description": "Public platform configuration editable only by super admins.",
+      "type": "object",
+      "properties": {
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "contactPhone": { "type": "string", "maxLength": 40 },
+        "officeAddress": { "type": "string", "maxLength": 240 },
+        "facebookUrl": { "type": "string", "maxLength": 240 },
+        "youtubeUrl": { "type": "string", "maxLength": 240 },
+        "aiPersonaNote": { "type": "string", "maxLength": 500 },
+        "monetizationEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["contactEmail", "contactPhone", "officeAddress", "monetizationEnabled", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Administrative action audit trail.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "targetCollection": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["actorId", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "Private user account and role record." },
+    "/agentProfiles/{agentId}": { "schema": { "$ref": "#/entities/AgentProfile" }, "description": "Public agent and developer profiles." },
+    "/properties/{propertyId}": { "schema": { "$ref": "#/entities/Property" }, "description": "Property listings." },
+    "/favorites/{favoriteId}": { "schema": { "$ref": "#/entities/PropertyFavorite" }, "description": "Buyer saved favorite properties." },
+    "/propertyVideos/{videoId}": { "schema": { "$ref": "#/entities/PropertyVideo" }, "description": "Property video channel entries." },
+    "/videoComments/{commentId}": { "schema": { "$ref": "#/entities/VideoComment" }, "description": "Comments on property videos." },
+    "/virtualTours/{tourId}": { "schema": { "$ref": "#/entities/VirtualTour" }, "description": "3D and 360 virtual property tours." },
+    "/liveSessions/{sessionId}": { "schema": { "$ref": "#/entities/LiveSession" }, "description": "Live virtual tripping and live selling events." },
+    "/leads/{leadId}": { "schema": { "$ref": "#/entities/Lead" }, "description": "Property inquiries and CRM leads." },
+    "/communityPosts/{postId}": { "schema": { "$ref": "#/entities/CommunityPost" }, "description": "Community feed posts." },
+    "/communityComments/{commentId}": { "schema": { "$ref": "#/entities/CommunityComment" }, "description": "Comments on community posts." },
+    "/communityReports/{reportId}": { "schema": { "$ref": "#/entities/CommunityReport" }, "description": "Content moderation reports." },
+    "/messages/{messageId}": { "schema": { "$ref": "#/entities/DirectMessage" }, "description": "Private buyer-agent messages." },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "In-app user notifications." },
+    "/platformSettings/{settingId}": { "schema": { "$ref": "#/entities/PlatformSetting" }, "description": "Platform configuration settings." },
+    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Administrative audit trail." }
+  }
+}
